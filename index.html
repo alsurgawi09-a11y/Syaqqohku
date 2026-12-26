@@ -158,6 +158,8 @@ main{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 nav{left:16px;right:16px;padding:6px 10px;gap:2px;align-items:center}
 nav button{min-width:0;padding:7px 0 6px;border-radius:22px}nav button svg{width:22px;height:22px}
 nav button[data-id=catat],nav button[data-id=catat].on{flex:0 0 62px;height:62px;margin:-18px 6px 0;box-shadow:0 0 0 5px #e9eef0}
+input[type=date]{-webkit-appearance:none;appearance:none;display:block;width:100%;min-width:0;max-width:100%;height:44px;text-align:left}
+input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0}
 </style>
 </head>
 <body>
@@ -185,7 +187,7 @@ function upgrade(){
 upgrade();
 let page='home',arm='';
 const icon={home:'M3 11l9-8 9 8M5 10v10h14V10',iuran:'M3 6h18v13H3zM3 10h18M7 15h4',catat:'M12 5v14M5 12h14',jadwal:'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01',atur:'M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4'};
-const sum=type=>S.tx.filter(t=>t.type===type&&diMg(t)).reduce((a,t)=>a+t.amt,0);
+const sum=type=>S.tx.filter(t=>t.type===type&&dlmBulan(t)).reduce((a,t)=>a+t.amt,0);
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const fmt=n=>(+n).toLocaleString('id-ID');
@@ -193,7 +195,9 @@ const now=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).t
 const mingguKe=d=>Math.min(4,Math.ceil(+d.slice(8,10)/7)),kunciMg=d=>d.slice(0,7)+'-'+mingguKe(d);
 let mgLihat='',mgCatat=null;
 const mgTx=t=>t.type==='out'&&t.mg?+t.mg.slice(8):mingguKe(t.date);
-const periode=()=>page==='iuran'&&mgLihat?mgLihat:kunciMg(now());
+const blnTx=t=>(t.mg||t.date).slice(0,7),blnAktif=()=>blnLihat||month();
+const periode=()=>page==='iuran'&&mgLihat?mgLihat:blnAktif()===month()?kunciMg(now()):blnAktif()+'-1';
+const dlmBulan=t=>blnTx(t)===periode().slice(0,7);
 /* kas masak per minggu, kas rumah per bulan */
 const diMg=t=>{const k=t.mg||kunciMg(t.date);return pot(t)==='masak'?k===periode():k.slice(0,7)===periode().slice(0,7)};
 const labelPot=p=>p==='masak'?labelMg(periode()):new Date(periode().slice(0,7)+'-15T12:00:00').toLocaleDateString('id-ID',{month:'long',year:'numeric'});
@@ -202,7 +206,7 @@ const month=()=>now().slice(0,7);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,5);
 const name=id=>(S.members.find(m=>m.id===id)||{name:'Bersama'}).name;
 const paid=id=>S.tx.filter(t=>t.type==='in'&&t.member===id&&diMg(t)).reduce((a,t)=>a+t.amt,0);
-const kas=()=>S.tx.reduce((a,t)=>a+(t.type==='in'?t.amt:-t.amt),0);
+const kas=()=>S.tx.filter(t=>blnTx(t)<=periode().slice(0,7)).reduce((a,t)=>a+(t.type==='in'?t.amt:-t.amt),0);
 const av=n=>{const m=S.members.find(x=>x.name===n)||{},k=NAMES.indexOf(n),i=k>=0?k:[...n].reduce((a,c)=>a+c.charCodeAt(0),0);
 return `<span class="av" aria-hidden="true"><img alt="" src="${esc(String(m.foto).startsWith('data:image/')?m.foto:GALERI[i%GALERI.length])}"></span>`};
 const opts=sel=>S.members.map(m=>`<option value="${esc(m.id)}" ${m.id===sel?'selected':''}>${esc(m.name)}</option>`).join('');
@@ -222,7 +226,7 @@ home:()=>`<div class="row" style="margin-bottom:14px"><div><small>Assalamu’ala
 <h2>Tugasmu hari ini</h2>${tasks(S.tasks.filter(t=>t.who===S.me))}
 <h2>Catatan terakhir</h2>${txList(S.tx.slice(-3))}`,
 iuran:()=>`<h1>Iuran bulan ini</h1>${dues()}`,
-catat:()=>`<h1>Catat uang</h1><div class="card"><select id="type"><option value="out">Uang keluar</option><option value="in">Uang masuk</option></select><input id="amt" type="number" inputmode="decimal" placeholder="Jumlah (EGP)"><select id="cat" aria-label="Kategori pengeluaran">${['Otomatis',...CATS].map(c=>`<option>${c}</option>`).join('')}</select><input id="note" placeholder="Keterangan, misalnya beras"><select id="who">${opts(S.me)}</select><button class="main" data-a="addtx">Simpan catatan</button></div><h2>Semua catatan</h2>${txList(S.tx)}`,
+catat:()=>`<h1>Catat uang</h1><div class="card"><select id="type"><option value="out">Uang keluar</option><option value="in">Uang masuk</option></select><input id="amt" type="number" inputmode="decimal" placeholder="Jumlah (EGP)"><select id="cat" aria-label="Kategori pengeluaran">${['Otomatis',...CATS].map(c=>`<option>${c}</option>`).join('')}</select><input id="note" placeholder="Keterangan, misalnya beras"><select id="who">${opts(S.me)}</select><button class="main" data-a="addtx">Simpan catatan</button></div><h2>Semua catatan</h2>${txList(S.tx.filter(dlmBulan))}`,
 tugas:()=>`<h1>Tugas rumah</h1>${tasks(S.tasks)}<h2>Tambah tugas</h2><div class="card"><input id="title" placeholder="Nama tugas"><select id="tw">${opts(S.me)}</select><button class="main" data-a="addtask">Tambah tugas</button></div>`,
 atur:()=>`<h1>Pengaturan</h1><h2>Anggota</h2>${S.members.map(m=>`<details class="card laci" name="anggota" ${arm===m.id?'open':''}><summary>${av(m.name)}<b class="grow">${esc(m.name)}</b></summary><input data-f="name" data-id="${esc(m.id)}" value="${esc(m.name)}" aria-label="Nama"><input data-f="due" data-id="${esc(m.id)}" type="number" value="${+m.due}" aria-label="Iuran"><button data-a="delm" data-id="${esc(m.id)}">${arm===m.id?'Tekan lagi untuk hapus':'Hapus anggota'}</button></details>`).join('')}
 <button class="main" data-a="addm">Tambah anggota</button>
@@ -252,7 +256,7 @@ return `<h1>Iuran bulan ini</h1><div class="hero row"><div><small>Terkumpul</sma
 const CATS=['Sewa','Beras','Minyak & gas','Sabun & kebersihan','WiFi','Belanja dapur','Lainnya'];
 const budget=c=>+(S.cats||{})[c]||0;
 const share=()=>Math.ceil(CATS.reduce((a,c)=>a+budget(c),0)/(S.members.length||1));
-const spent=()=>{const list=CATS.map(c=>[c,S.tx.filter(t=>t.type==='out'&&(t.cat||'Lainnya')===c&&diMg(t)).reduce((a,t)=>a+t.amt,0)]).filter(x=>x[1]||budget(x[0]));
+const spent=()=>{const list=CATS.map(c=>[c,S.tx.filter(t=>t.type==='out'&&(t.cat||'Lainnya')===c&&dlmBulan(t)).reduce((a,t)=>a+t.amt,0)]).filter(x=>x[1]||budget(x[0]));
 return list.length?`<div class="card">${list.map(([c,v])=>`<div style="margin:8px 0"><div class="row"><span>${c}</span><b>${fmt(v)}${budget(c)?' / '+fmt(budget(c)):''}</b></div><div class="bar"><i style="width:${Math.min(100,v/(budget(c)||sum('out')||1)*100)}%"></i></div></div>`).join('')}</div>`:'<div class="card"><small>Belum ada pengeluaran.</small></div>'};
 const wa=(label,text)=>`<a class="wa" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(text)}">${label}</a>`;
 const belum=()=>S.members.filter(m=>paid(m.id)<m.due).map(m=>`- ${m.name}: ${fmt(m.due-paid(m.id))} EGP`).join('\n')||'Semua sudah lunas';
@@ -342,9 +346,9 @@ views.atur=()=>atur1()+`<h2>Tata tertib</h2><div class="card"><textarea id="rule
 const cetak=document.createElement('div');cetak.id='cetak';document.body.append(cetak);
 document.addEventListener('click',e=>{const a=e.target.closest('[data-a]')?.dataset.a;
 if(a==='masak'){const ada=(S.log||[]).some(l=>l.task==='masak'&&l.date===now());S.log=(S.log||[]).filter(l=>!(l.task==='masak'&&l.date===now()));if(!ada)S.piket[today()].forEach(w=>S.log.push({who:w,task:'masak',date:now(),xp:15}));save()}
-if(a==='pdf'){cetak.innerHTML=`<h1>Laporan Syaqqoh-ku ${month()}</h1><p>Masuk ${fmt(sum('in'))} EGP, keluar ${fmt(sum('out'))} EGP, saldo ${fmt(kas())} EGP</p><h2>Iuran ${labelMg(periode())}</h2><table>${S.members.map(m=>`<tr><td>${esc(m.name)}</td><td>${fmt(paid(m.id))} / ${fmt(m.due)}</td></tr>`).join('')}</table><h2>Catatan</h2><table>${S.tx.filter(t=>t.date.startsWith(month())).map(t=>`<tr><td>${esc(t.date)}</td><td>${esc(t.note)}</td><td>${t.type==='in'?'+':'−'}${fmt(t.amt)}</td></tr>`).join('')}</table>`;simpan('laporan-syaqqohku-'+month()+'.html','<meta charset="utf-8">'+cetak.innerHTML)}});
+if(a==='pdf'){cetak.innerHTML=`<h1>Laporan Syaqqoh-ku ${namaBulan(blnAktif())}</h1><p>Masuk ${fmt(sum('in'))} EGP, keluar ${fmt(sum('out'))} EGP, saldo ${fmt(kas())} EGP</p><h2>Iuran ${labelMg(periode())}</h2><table>${S.members.map(m=>`<tr><td>${esc(m.name)}</td><td>${fmt(paid(m.id))} / ${fmt(m.due)}</td></tr>`).join('')}</table><h2>Catatan</h2><table>${S.tx.filter(dlmBulan).map(t=>`<tr><td>${esc(t.date)}</td><td>${esc(t.note)}</td><td>${t.type==='in'?'+':'−'}${fmt(t.amt)}</td></tr>`).join('')}</table>`;simpan('laporan-syaqqohku-'+blnAktif()+'.html','<meta charset="utf-8">'+cetak.innerHTML)}});
 document.addEventListener('change',e=>{if(e.target.id==='rules'){S.rules=e.target.value;save()}});
-const hitung=type=>S.tx.filter(t=>t.type===type&&diMg(t)).length;
+const hitung=type=>S.tx.filter(t=>t.type===type&&dlmBulan(t)).length;
 async function simpan(filename,data){try{const d=await window.claude?.use('downloads');if(d)await d.save({filename,data});else{const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([data]));l.download=filename;document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(l.href),4000)}}catch(e){toast('File belum diunduh')}}
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const TOUR=[['.hero','Kas syaqqoh','Saldo uang bersama: semua pemasukan dikurangi pengeluaran.'],['.papan','Papan pengumuman','Lihat siapa yang piket masak, belanja, dan kebersihan.'],['nav [data-id=iuran]','Iuran','Lihat siapa yang sudah lunas dan ingatkan lewat WhatsApp.'],['nav [data-id=catat]','Catat','Tulis uang masuk dan keluar di sini.'],['nav [data-id=jadwal]','Jadwal','Giliran piket masak dan belanja.'],['nav [data-id=atur]','Atur','Ubah penghuni, tagihan, dan unduh cadangan data.']];
@@ -381,12 +385,21 @@ views.home=()=>berandaPanjang().split('<h2>Pengeluaran periode ini</h2>')[0];
 views.iuran=()=>iuranAkhir()+`<h2>Pengeluaran periode ini</h2>${spent()}${wa('Kirim laporan ke WhatsApp',`*Laporan Syaqqoh-ku ${month()}*\nMasuk: ${fmt(sum('in'))} EGP\nKeluar: ${fmt(sum('out'))} EGP\nSaldo kas: ${fmt(kas())} EGP\n\nIuran belum lunas:\n${belum()}`)}`;
 views.jadwal=()=>jadwalAkhir()+`<h2>Tata tertib</h2><div class="card" style="white-space:pre-line">${esc(aturan())}</div>`;
 Object.assign(icon,{iuran:'M5 7c0-4 12-4 12 0s-12 4-12 0v5c0 4 12 4 12 0V7M8 15v2c0 4 12 4 12 0v-5c0-1-1-2-3-2',catat:'M6 12h12',jadwal:'M17 3l-5 8M8 11h8l3 10H5zM10 21v-4M14 21v-4',atur:'M12 9a3 3 0 100 6 3 3 0 000-6M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2'});
-function laporanBaru(){return[['rumah','Laporan keuangan rumah'],['masak','Laporan keuangan masak']].map(([p,judul])=>{const l=S.tx.filter(t=>pot(t)===p&&diMg(t)),jml=j=>l.filter(t=>t.type===j).reduce((a,t)=>a+t.amt,0),k=l.filter(t=>t.type==='out');
-return `*${judul}*\n${labelPot(p)}\n\n*Masuk* : ${fmt(jml('in'))} EGP\n*Keluar* : ${fmt(jml('out'))} EGP\n*Kas* : ${fmt(saldo(p))} EGP\n\n*Pengeluaran*\n${k.map((t,i)=>`${i+1}. ${t.note} : ${fmt(t.amt)} EGP`).join('\n')||'Belum ada'}`}).join('\n\n\n')}
+let mgPilih=null;
+const mgKirim=()=>mgPilih&&mgPilih.b===blnAktif()?mgPilih.w:blnAktif()===month()?mingguKe(now()):0;
+const mgDari=t=>t.mg?+t.mg.slice(8):mingguKe(t.date);
+const bersih2=a=>a.reduce((x,t)=>x+(t.type==='in'?t.amt:-t.amt),0);
+const total=(a,j)=>a.filter(t=>t.type===j).reduce((x,t)=>x+t.amt,0);
+const daftar=(a,label)=>a.map((t,i)=>`${i+1}. ${label(t)} : ${fmt(t.amt)} EGP`).join('\n')||'Belum ada';
+function laporanRumah(b){const semua=S.tx.filter(t=>pot(t)==='rumah'),l=semua.filter(t=>blnTx(t)===b),lalu=bersih2(semua.filter(t=>blnTx(t)<b));
+return `*Laporan keuangan rumah*\n${namaBulan(b)}\n\n*Sisa bulan lalu* : ${fmt(lalu)} EGP\n*Masuk* : ${fmt(total(l,'in'))} EGP\n*Keluar* : ${fmt(total(l,'out'))} EGP\n*Kas* : ${fmt(lalu+bersih2(l))} EGP\n\n*Pengeluaran*\n${daftar(l.filter(t=>t.type==='out'),t=>t.note)}`}
+function laporanMasak(b,w){const semua=S.tx.filter(t=>pot(t)==='masak'),bl=semua.filter(t=>blnTx(t)===b),l=bl.filter(t=>mgDari(t)===w),lalu=bersih2(semua.filter(t=>blnTx(t)<b))+bersih2(bl.filter(t=>mgDari(t)<w));
+return `*Laporan keuangan masak*\nMinggu ${w} ${namaBulan(b)}\n\n*Sisa sebelumnya* : ${fmt(lalu)} EGP\n*Masuk* : ${fmt(total(l,'in'))} EGP\n*Keluar* : ${fmt(total(l,'out'))} EGP\n*Kas* : ${fmt(lalu+bersih2(l))} EGP\n\n*Pengeluaran*\n${daftar(l.filter(t=>t.type==='out'),t=>t.note)}`}
+function laporanBaru(){const b=blnAktif(),w=mgKirim();return[laporanRumah(b),...(w?[w]:[1,2,3,4]).map(n=>laporanMasak(b,n))].join('\n\n\n')}
 const laporan=()=>laporanBaru();
 const laporanLama=()=>`Laporan Syaqqoh-ku ${month()}\nMasuk: ${fmt(sum('in'))} EGP\nKeluar: ${fmt(sum('out'))} EGP\nSaldo kas: ${fmt(kas())} EGP\n\nIuran belum lunas:\n${belum()}`;
-views.home=()=>{const m=me(),sisa=Math.max(0,m.due-paid(m.id)),i=sum('in'),o=sum('out'),lalu=kas()-i+o,plan=CATS.reduce((a,c)=>a+budget(c),0),base=plan||lalu+i;
-const bln=new Date().toLocaleDateString('id-ID',{month:'long'}),b3=new Date().toLocaleDateString('id-ID',{month:'short'}),mine=S.tasks.filter(t=>t.who===S.me);
+views.home=()=>{const m=me(),sisa=Math.max(0,iR()-bayarKe(m.id,'rumah'))+Math.max(0,kurangMakan(m.id)),i=sum('in'),o=sum('out'),lalu=kas()-i+o,plan=CATS.reduce((a,c)=>a+budget(c),0),base=plan||lalu+i;
+const tglAktif=new Date(blnAktif()+'-15T12:00:00'),bln=tglAktif.toLocaleDateString('id-ID',{month:'long'}),b3=tglAktif.toLocaleDateString('id-ID',{month:'short'}),mine=S.tasks.filter(t=>t.who===S.me);
 const list=[...(S.piket[today()].includes(S.me)?[['Piket masak',(S.log||[]).some(l=>l.task==='masak'&&l.date===now())]]:[]),...(S.belanja[S.shop].includes(S.me)?[['Belanja dapur',false]]:[]),...mine.map(t=>[t.title,t.done===now()])];
 const done=list.filter(x=>x[1]).length,last=S.tx.slice(-3).reverse();
 return `<div class="row head"><div class="foto">${av(m.name)}<button class="pen" data-a="edit" aria-label="Ubah karakter"><svg viewBox="0 0 24 24"><path d="M4 20l1-5L16 4l4 4L9 19zM14 6l4 4"/></svg></button></div><div class="grow"><small>Assalamu’alaikum</small><button class="nama" data-a="switch">${esc(m.name)} <span>⌄</span></button></div><button class="round" data-a="salin" aria-label="Salin laporan"><svg viewBox="0 0 24 24"><path d="M5 4h9v16H5zM14 7h5v13h-5"/></svg></button></div>
@@ -397,8 +410,8 @@ return `<div class="row head"><div class="foto">${av(m.name)}<button class="pen"
 ${last.length?last.map(t=>`<div class="card row trx">${av(name(t.member))}<div class="grow"><b>${esc(t.note)}</b><small>${esc(name(t.member))} · ${t.cat&&t.type==='out'?esc(t.cat)+' · ':''}${t.date===now()?'Hari ini':esc(t.date)}</small></div><span class="amt">${t.type==='in'?'+':'−'}${fmt(t.amt)}</span></div>`).join(''):txList([])}
 ${mine.length?'<h2>Centang tugas</h2>'+tasks(mine):''}`};
 const pot=t=>t.pot||'rumah';
-const saldo=p=>S.tx.filter(t=>pot(t)===p).reduce((a,t)=>a+(t.type==='in'?t.amt:-t.amt),0);
-const kartu=(p,judul,bln,b3,plan)=>{const o=S.tx.filter(t=>pot(t)===p&&t.type==='out'&&diMg(t)).reduce((a,t)=>a+t.amt,0),base=plan||saldo(p)+o;return `<div class="hero"><div class="row"><small class="kr">${judul}</small><span class="pill">${bln}</span></div><div class="big"><b>${fmt(saldo(p))}</b><span>EGP</span></div><div class="bar"><i style="width:${base>0?Math.min(100,o/base*100):0}%"></i></div><small>${plan?'Anggaran':'Tersedia'} ${b3} ${fmt(base)} · terpakai ${fmt(o)}</small></div>`};
+const saldo=p=>S.tx.filter(t=>pot(t)===p&&blnTx(t)<=periode().slice(0,7)).reduce((a,t)=>a+(t.type==='in'?t.amt:-t.amt),0);
+const kartu=(p,judul,bln,b3,plan)=>{const o=S.tx.filter(t=>pot(t)===p&&t.type==='out'&&dlmBulan(t)).reduce((a,t)=>a+t.amt,0),base=plan||saldo(p)+o;return `<div class="hero"><div class="row"><small class="kr">${judul}</small><span class="pill">${bln}</span></div><div class="big"><b>${fmt(saldo(p))}</b><span>EGP</span></div><div class="bar"><i style="width:${base>0?Math.min(100,o/base*100):0}%"></i></div><small>${plan?'Anggaran':'Tersedia'} ${b3} ${fmt(base)} · terpakai ${fmt(o)}</small></div>`};
 document.addEventListener('scroll',e=>{const g=e.target;if(!g.classList?.contains('geser'))return;const n=g.scrollLeft>g.clientWidth/2?1:0;g.nextElementSibling.querySelectorAll('i').forEach((d,i)=>d.classList.toggle('on',i===n))},true);
 const grupBersih=()=>S.bersih||(S.bersih=S.piket.map(g=>g.slice()));
 const hari=()=>Math.round((Date.parse(now())-Date.parse(S.start))/864e5);
@@ -416,9 +429,9 @@ document.addEventListener('click',e=>{if(e.target.closest('.papan')&&Date.now()-
 setInterval(()=>{if(Date.now()-tahan>6000&&!matchMedia('(prefers-reduced-motion:reduce)').matches)putar(1)},3200);
 let blnLihat='';
 const namaBulan=k=>new Date(k+'-15T12:00:00').toLocaleDateString('id-ID',{month:'long',year:'numeric'});
-const catatanBulan=()=>{const semua=[...new Set([month(),...S.tx.map(t=>t.date.slice(0,7)),...Array.from({length:60},(_,i)=>`${2026+Math.floor(i/12)}-${String(i%12+1).padStart(2,'0')}`)])].sort(),k=semua.includes(blnLihat)?blnLihat:month();
-const w=0,dalam=t=>t.date.startsWith(k)&&(!w||mgTx(t)===w);
-const l=S.tx.filter(dalam),masuk=l.filter(t=>t.type==='in'),keluar=l.filter(t=>t.type==='out'),jml=a=>a.reduce((x,t)=>x+t.amt,0),lalu=S.tx.filter(t=>t.date.slice(0,7)<k||(w&&t.date.startsWith(k)&&mgTx(t)<w)).reduce((x,t)=>x+(t.type==='in'?t.amt:-t.amt),0);
+const catatanBulan=()=>{const semua=[...new Set([month(),...S.tx.map(blnTx),...Array.from({length:60},(_,i)=>`${2026+Math.floor(i/12)}-${String(i%12+1).padStart(2,'0')}`)])].sort(),k=semua.includes(blnLihat)?blnLihat:month();
+const w=0,dalam=t=>blnTx(t)===k&&(!w||mgTx(t)===w);
+const l=S.tx.filter(dalam),masuk=l.filter(t=>t.type==='in'),keluar=l.filter(t=>t.type==='out'),jml=a=>a.reduce((x,t)=>x+t.amt,0),lalu=S.tx.filter(t=>blnTx(t)<k).reduce((x,t)=>x+(t.type==='in'?t.amt:-t.amt),0);
 const tampil=l.slice().reverse();
 return `<div class="row sec"><h2>Catatan kas</h2><select id="bulan" aria-label="Pilih bulan">${semua.map(m=>`<option value="${esc(m)}" ${m===k?'selected':''}>${esc(namaBulan(m))}</option>`).join('')}</select></div>
 <div class="tri"><div class="card"><small>+ Masuk</small><strong class="in">+${fmt(jml(masuk))}</strong><small>${masuk.length} catatan</small></div><div class="card"><small>− Keluar</small><strong class="out">−${fmt(jml(keluar))}</strong><small>${keluar.length} catatan</small></div><div class="card lalu"><small>Sisa bulan lalu</small><strong>${fmt(lalu)}</strong><small>dibawa</small></div></div>
@@ -462,14 +475,19 @@ const jadwalPapan=views.jadwal;
 views.jadwal=()=>jadwalPapan().replace('<h2>Jadwal belanja</h2>',()=>`<h2>Piket kebersihan</h2><select id="pb" aria-label="Piket kebersihan hari ini">${grupBersih().map((g,i)=>`<option value="${i}" ${i===bersih()?'selected':''}>${names(g)}</option>`).join('')}</select><h2>Jadwal belanja</h2>`);
 document.addEventListener('change',e=>{if(e.target.id==='pb'){S.bersihKe=+e.target.value;save()}});
 const catatLama=views.catat;
+const tglAwal=()=>blnAktif()===month()?now():blnAktif()+'-01';
+const pilihCatat=()=>{const d=[...new Set([...Array.from({length:24},(_,i)=>`${2026+Math.floor(i/12)}-${String(i%12+1).padStart(2,'0')}`),month(),blnAktif(),...S.tx.map(blnTx)])].sort();return `<select id="bulan" aria-label="Pilih bulan">${d.map(x=>`<option value="${esc(x)}" ${x===blnAktif()?'selected':''}>${esc(namaBulan(x))}</option>`).join('')}</select>`};
 views.catat=()=>catatLama().replace('<select id="type">','<select id="pot" aria-label="Pilih kas"><option value="rumah">Kas rumah</option><option value="masak">Kas masak</option></select><select id="type">');
 let pilih='rumah',jumlah=0;
-document.addEventListener('click',e=>{if(e.target.closest('[data-a=addtx]')){pilih=$('pot').value;jumlah=S.tx.length}},true);
-document.addEventListener('click',e=>{if(e.target.closest('[data-a=addtx]')&&S.tx.length>jumlah){const[p,w]=pilih.split(':'),t=S.tx[S.tx.length-1];t.pot=p;if(w)t.mg=month()+'-'+w;save()}});
+let tglPilih='';
+document.addEventListener('click',e=>{if(e.target.closest('[data-a=addtx]')){pilih=$('pot').value;jumlah=S.tx.length;tglPilih=$('tgl')?.value||tglAwal()}},true);
+document.addEventListener('click',e=>{if(e.target.closest('[data-a=addtx]')&&S.tx.length>jumlah){const[p,w]=pilih.split(':'),t=S.tx[S.tx.length-1];t.pot=p;t.date=tglPilih;if(w)t.mg=tglPilih.slice(0,7)+'-'+w;blnLihat=tglPilih.slice(0,7);save()}});
 document.addEventListener('click',e=>{if(e.target.closest('[data-a=salin]'))(navigator.clipboard?navigator.clipboard.writeText(laporan()):Promise.reject()).then(()=>toast('Laporan disalin'),()=>toast('Gagal menyalin'))});
-views.catat=()=>`<h1>Catat pengeluaran</h1><div class="card"><select id="pot" aria-label="Pengeluaran rumah atau masak"><option value="rumah">Pengeluaran rumah</option>${[1,2,3,4].map(n=>`<option value="masak:${n}">Pengeluaran masak (${n})</option>`).join('')}</select><input id="note" placeholder="Nama barang" aria-label="Nama barang"><input id="amt" type="number" inputmode="decimal" placeholder="Harga (EGP)" aria-label="Harga"><input type="hidden" id="type" value="out"><input type="hidden" id="cat" value="Lainnya"><input type="hidden" id="who" value="${esc(S.me)}"><button class="main" data-a="addtx">Simpan pengeluaran</button></div><h2>Semua catatan</h2>${txList(S.tx)}`;
-const pesanTagih=()=>{const baris=S.members.map(m=>{const k=JENIS.map(([p,,n])=>[n()-bayarKe(m.id,p),p==='rumah'?'uang rumah':'uang makan']).filter(x=>x[0]>0).map(([v,l])=>`${fmt(v)} EGP ( ${l} )`);if(!k.length)return'';const awal=`• ${m.name} : `;return awal+k.join('\n'+' '.repeat(awal.length+4))}).filter(Boolean);
-return `*Assalamualaikum*\nDaftar iuran rumah dan makan yg belum lunas rumah ${labelPot('rumah')}, makan ${labelMg(periode())} !!\n\n${baris.join('\n')||'Semua sudah lunas'}`};
+views.catat=()=>`<h1>Catat pengeluaran</h1>${pilihCatat()}<div class="card"><small>Tanggal</small><input id="tgl" type="date" value="${tglAwal()}"><select id="pot" aria-label="Pengeluaran rumah atau masak"><option value="rumah">Pengeluaran rumah</option>${[1,2,3,4].map(n=>`<option value="masak:${n}">Pengeluaran masak (${n})</option>`).join('')}</select><input id="note" placeholder="Nama barang" aria-label="Nama barang"><input id="amt" type="number" inputmode="decimal" placeholder="Harga (EGP)" aria-label="Harga"><input type="hidden" id="type" value="out"><input type="hidden" id="cat" value="Lainnya"><input type="hidden" id="who" value="${esc(S.me)}"><button class="main" data-a="addtx">Simpan pengeluaran</button></div><h2>Semua catatan</h2>${txList(S.tx.filter(dlmBulan))}`;
+const lewat=()=>periode().slice(0,7)<month();
+const kurangMakan=id=>{if(!lewat())return iM()-bayarKe(id,'masak');const asal=mgLihat,h=page,b=periode().slice(0,7);page='iuran';let x=0;for(let w=1;w<=4;w++){mgLihat=b+'-'+w;x+=Math.max(0,iM()-bayarKe(id,'masak'))}mgLihat=asal;page=h;return x};
+const pesanTagih=()=>{const baris=S.members.map(m=>{const k=JENIS.map(([p,,n])=>[p==='masak'?kurangMakan(m.id):n()-bayarKe(m.id,p),p==='rumah'?'uang rumah':'uang makan']).filter(x=>x[0]>0).map(([v,l])=>`${fmt(v)} EGP ( ${l} )`);if(!k.length)return'';const awal=`• ${m.name} : `;return awal+k.join('\n'+' '.repeat(awal.length+4))}).filter(Boolean);
+return `*Assalamualaikum*\nDaftar iuran rumah dan makan yg belum lunas rumah ${labelPot('rumah')}, makan ${lewat()?namaBulan(periode().slice(0,7))+' (semua minggu)':labelMg(periode())} !!\n\n${baris.join('\n')||'Semua sudah lunas'}`};
 const iuranWa=views.iuran;
 views.iuran=()=>iuranWa().replace(/href="https:\/\/wa\.me\/\?text=[^"]*">Kirim laporan/,()=>`href="https://wa.me/?text=${encodeURIComponent(laporanBaru())}">Kirim laporan`).replace(/href="https:\/\/wa\.me\/\?text=[^"]*">Ingatkan/,()=>`href="https://wa.me/?text=${encodeURIComponent(pesanTagih())}">Ingatkan`);
 const HAPUS=['Tagihan bulanan','Aturan piket masak','Peringkat bulan ini','Tata tertib','Rincian per orang','Pengeluaran periode ini'];
@@ -497,6 +515,11 @@ const jadwalIngat=views.jadwal;
 const selesai=(jenis,g,catatan)=>wa(`Piket ${jenis} selesai, lanjut urutan berikutnya ✅`,`Tugas ${jenis} done ✅\n\n${(g||[]).filter(i=>S.members.some(m=>m.id===i)).map(i=>'- '+name(i)).join('\n')}`).replace('class="wa"',`class="wa" data-selesai="${jenis}"`)+`<div class="card" style="margin-top:8px"><small>${catatan}</small></div>`;
 views.jadwal=()=>jadwalIngat().replace('<h2>Piket kebersihan</h2>',()=>selesai('masak',S.piket[today()],'Yang piket masak wajib mencuci peralatan, membersihkan kompor, serta mengembalikan dapur bersih dan rapi.')+'<h2>Piket kebersihan</h2>').replace('<h2>Jadwal belanja</h2>',()=>selesai('kebersihan',grupBersih()[bersih()],'Yang piket kebersihan wajib membersihkan dan merapikan syaqqoh.')+'<h2>Jadwal belanja</h2>')+wa('Ingatkan piket & tugas lewat WhatsApp',pesanPiket());
 document.addEventListener('click',e=>{const k=e.target.closest('[data-selesai]')?.dataset.selesai;if(!k)return;setTimeout(()=>{if(k==='masak')S.masakKe=(today()+1)%S.piket.length;else S.bersihKe=(bersih()+1)%grupBersih().length;save();toast('Lanjut ke urutan berikutnya')},400)});
+const pilihMinggu=()=>`<small>Laporan masak yang dikirim</small><select id="mgKirim" aria-label="Minggu laporan masak">${[0,1,2,3,4].map(n=>`<option value="${n}" ${n===mgKirim()?'selected':''}>${n?'Minggu '+n:'Semua minggu'}</option>`).join('')}</select>`;
+['catat'].forEach(v=>{const asal=views[v];views[v]=()=>{const t=document.createElement('template');t.innerHTML=asal();
+const x=[...t.content.querySelectorAll('a.wa')].find(a=>a.textContent.startsWith('Kirim laporan'))||t.content.querySelector('[data-a=salin]');x?.insertAdjacentHTML('beforebegin',pilihMinggu());return t.innerHTML}});
+document.addEventListener('change',e=>{if(e.target.id!=='mgKirim')return;mgPilih={b:blnAktif(),w:+e.target.value};
+document.querySelectorAll('#app a.wa').forEach(a=>{if(a.textContent.startsWith('Kirim laporan'))a.href='https://wa.me/?text='+encodeURIComponent(laporanBaru())})});
 today();bersih();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
 render();
 </script>
@@ -523,7 +546,9 @@ function pertama(l,r){const o={...r};for(const k of['tx','tasks','log']){const a
 let tunda=false;
 const mengetik=()=>/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)&&document.activeElement.type!=='checkbox';
 function pakai(d){if(sama(d,bersama()))return;S={...d,me:S.me,toured:S.toured};try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}tunda=true;tampil()}
-function tampil(){if(tunda&&!mengetik()){tunda=false;render()}}
+function tampil(){if(tunda&&!mengetik()){tunda=false;
+ const isi=['tgl','pot','note','amt','title','tw'].map(i=>[i,document.getElementById(i)?.value]);render();
+ isi.forEach(([i,v])=>{const el=document.getElementById(i);if(el&&v)el.value=v})}}
 const simpanBase=d=>{const teks=JSON.stringify(d);base=JSON.parse(teks);try{localStorage.setItem(BASE,teks)}catch(e){}};
 const tanda=document.createElement('div');tanda.style.cssText='position:fixed;z-index:40;top:calc(4px + env(safe-area-inset-top));right:8px;font-size:10px;font-weight:700;background:#fff;color:#0a3d29;border-radius:99px;padding:2px 8px;box-shadow:0 2px 8px #0002;pointer-events:none';
 document.body.append(tanda);const status=t=>tanda.textContent=t;status('Menyambung…');
