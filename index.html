@@ -479,5 +479,50 @@ document.addEventListener('click',e=>{const k=e.target.closest('[data-selesai]')
 today();bersih();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
 render();
 </script>
+<script type="module">
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
+import {getAuth,signInAnonymously} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
+import {getFirestore,doc,onSnapshot,runTransaction} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+const app=initializeApp({apiKey:"AIzaSyA3BwPfMKkXoozcSX9wrnT79i5XerkMSEQ",authDomain:"syaqqoh-ku.firebaseapp.com",projectId:"syaqqoh-ku",storageBucket:"syaqqoh-ku.firebasestorage.app",messagingSenderId:"1076257590472",appId:"1:1076257590472:web:0dc7338176f1571389a9fd"});
+const BASE='syaqqohku-base';
+let base;try{base=JSON.parse(localStorage.getItem(BASE))||undefined}catch(e){}
+const bersama=()=>{const{me,toured,...d}=S;return JSON.parse(JSON.stringify(d))};
+const sama=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const kunci=x=>x&&(x.id||(x.task&&x.who+'|'+x.task+'|'+x.date));
+const berId=a=>Array.isArray(a)&&a.every(kunci);
+const objek=a=>a&&typeof a==='object'&&!Array.isArray(a);
+function gabung(b,l,r){
+ if(sama(l,b))return r;if(sama(r,b))return l;
+ if(berId(l)&&berId(r)){const p=a=>new Map((a||[]).map(x=>[kunci(x),x])),B=p(b),L=p(l),R=p(r);
+  return[...new Set([...R.keys(),...L.keys()])].map(k=>gabung(B.get(k),L.get(k),R.get(k))).filter(x=>x!==undefined)}
+ if(objek(l)&&objek(r)){const o={};new Set([...Object.keys(r),...Object.keys(l)]).forEach(k=>{const v=gabung(b?.[k],l[k],r[k]);if(v!==undefined)o[k]=v});return o}
+ return l}
+/* HP yang baru pertama kali tersambung: ikut data online, catatan lokalnya tetap ditambahkan */
+function pertama(l,r){const o={...r};for(const k of['tx','tasks','log']){const ada=new Set((r[k]||[]).map(kunci));o[k]=[...(r[k]||[]),...(l[k]||[]).filter(x=>!ada.has(kunci(x)))]}return o}
+let tunda=false;
+const mengetik=()=>/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)&&document.activeElement.type!=='checkbox';
+function pakai(d){if(sama(d,bersama()))return;S={...d,me:S.me,toured:S.toured};try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}tunda=true;tampil()}
+function tampil(){if(tunda&&!mengetik()){tunda=false;render()}}
+const simpanBase=d=>{const teks=JSON.stringify(d);base=JSON.parse(teks);try{localStorage.setItem(BASE,teks)}catch(e){}};
+const tanda=document.createElement('div');tanda.style.cssText='position:fixed;z-index:40;top:calc(4px + env(safe-area-inset-top));right:8px;font-size:10px;font-weight:700;background:#fff;color:#0a3d29;border-radius:99px;padding:2px 8px;box-shadow:0 2px 8px #0002;pointer-events:none';
+document.body.append(tanda);const status=t=>tanda.textContent=t;status('Menyambung…');
+try{
+ await signInAnonymously(getAuth(app));
+ const db=getFirestore(app),ref=doc(db,'syaqqoh','rumah');
+ let siap=false,sibuk=false;
+ const kirim=async()=>{if(!siap||sibuk||sama(bersama(),base))return;sibuk=true;status('Menyimpan…');
+  try{const lokal=bersama(),lama=base;
+   const hasil=await runTransaction(db,async t=>{const s=await t.get(ref),r=s.exists()&&JSON.parse(s.data().data),m=!r?lokal:lama?gabung(lama,lokal,r):pertama(lokal,r);t.set(ref,{data:JSON.stringify(m)});return m});
+   const kini=gabung(lokal,bersama(),hasil);simpanBase(hasil);pakai(kini);status('Tersinkron ✓')}
+  catch(e){status('Belum tersimpan online ('+(e.code||'gagal')+')')}
+  sibuk=false};
+ onSnapshot(ref,s=>{if(s.metadata.hasPendingWrites)return;
+  if(!s.exists()){if(s.metadata.fromCache)return;siap=true;base=undefined;kirim();return}
+  const r=JSON.parse(s.data().data),l=bersama(),m=base?gabung(base,l,r):pertama(l,r);
+  simpanBase(r);siap=true;pakai(m);status(s.metadata.fromCache?'Offline':'Tersinkron ✓')},
+  e=>status('Gagal sinkron ('+e.code+')'));
+ setInterval(()=>{tampil();kirim()},1200);
+}catch(e){status('Gagal sinkron ('+(e.code||'jaringan')+')')}
+</script>
 </body>
 </html>
