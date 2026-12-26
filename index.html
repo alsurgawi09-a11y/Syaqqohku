@@ -524,6 +524,17 @@ const iuranKartu=views.iuran;
 views.iuran=()=>{const t=document.createElement('template');t.innerHTML=iuranKartu();const r=t.content.querySelector('.hero .ring');if(!r)return t.innerHTML;
 const b=blnIuran(),n=S.members.length,bayar=S.members.filter(m=>S.tx.some(x=>x.type==='in'&&x.member===m.id&&blnTx(x)===b)).length;
 r.textContent=bayar+'/'+n;r.setAttribute('style','--p:'+(n?bayar/n*100:0)+'%');return t.innerHTML};
+const FOTO={};
+const jadwalFoto=views.jadwal;
+views.jadwal=()=>{const t=document.createElement('template');t.innerHTML=jadwalFoto();
+t.content.querySelectorAll('a[data-selesai]').forEach(a=>{const k=a.dataset.selesai,f=FOTO[k];a.insertAdjacentHTML('beforebegin',`<small style="margin-top:8px">${f?'Foto siap dikirim ✅ (pilih lagi untuk mengganti)':'Tambah foto (boleh dikosongkan)'}</small><input type="file" accept="image/*" data-foto="${k}" aria-label="Foto piket ${k}">`)});return t.innerHTML};
+document.addEventListener('change',e=>{const k=e.target.dataset?.foto;if(!k||!e.target.files[0])return;FOTO[k]=e.target.files[0];e.target.previousElementSibling.textContent='Foto siap dikirim ✅ (pilih lagi untuk mengganti)'});
+window.addEventListener('click',e=>{const a=e.target.closest?.('a[data-selesai]'),k=a?.dataset.selesai,f=FOTO[k];if(!f)return;
+e.preventDefault();e.stopImmediatePropagation();
+const text=decodeURIComponent(a.href.split('text=')[1]||''),data={files:[f],text};
+if(!navigator.canShare?.(data)){toast('Browser ini tidak bisa kirim foto. Buka di Safari atau Chrome.');return}
+navigator.clipboard?.writeText(text).catch(()=>{});
+navigator.share(data).then(()=>{delete FOTO[k];if(k==='masak')S.masakKe=(today()+1)%S.piket.length;else S.bersihKe=(bersih()+1)%grupBersih().length;save();toast('Lanjut ke urutan berikutnya')}).catch(x=>{if(x.name!=='AbortError')toast('Gagal mengirim foto')})},true);
 today();bersih();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
 render();
 </script>
