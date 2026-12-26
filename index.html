@@ -520,6 +520,10 @@ const pilihMinggu=()=>`<small>Laporan masak yang dikirim</small><select id="mgKi
 const x=[...t.content.querySelectorAll('a.wa')].find(a=>a.textContent.startsWith('Kirim laporan'))||t.content.querySelector('[data-a=salin]');x?.insertAdjacentHTML('beforebegin',pilihMinggu());return t.innerHTML}});
 document.addEventListener('change',e=>{if(e.target.id!=='mgKirim')return;mgPilih={b:blnAktif(),w:+e.target.value};
 document.querySelectorAll('#app a.wa').forEach(a=>{if(a.textContent.startsWith('Kirim laporan'))a.href='https://wa.me/?text='+encodeURIComponent(laporanBaru())})});
+const iuranKartu=views.iuran;
+views.iuran=()=>{const t=document.createElement('template');t.innerHTML=iuranKartu();const r=t.content.querySelector('.hero .ring');if(!r)return t.innerHTML;
+const b=blnIuran(),n=S.members.length,bayar=S.members.filter(m=>S.tx.some(x=>x.type==='in'&&x.member===m.id&&blnTx(x)===b)).length;
+r.textContent=bayar+'/'+n;r.setAttribute('style','--p:'+(n?bayar/n*100:0)+'%');return t.innerHTML};
 today();bersih();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
 render();
 </script>
